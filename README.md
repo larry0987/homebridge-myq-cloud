@@ -23,7 +23,25 @@ sudo hb-service restart
 
 Then add or configure **Homebridge MyQ Cloud** in Homebridge Config UI X and use **Sign in with MyQ** in the plugin settings. The refresh token is saved automatically. If your Homebridge installation uses a different plugin directory, replace `/var/lib/homebridge/` with that installation's plugin path.
 
-## Browser-based MyQ authentication (recommended)\n\nOpen the MyQ Cloud plugin settings in Homebridge Config UI X and select **Sign in with MyQ**. Complete the MyQ login and any MFA in the browser tab that opens. Copy the complete URL from the browser address bar after MyQ redirects, then paste it into the callback field and select **Complete sign-in**. If MyQ displays an intermediate `/Account/SignInComplete` page, the panel validates its continuation URL; open the supplied continuation link in the same browser session, then paste the final `com.myqops://android` callback. The authorization verifier and state remain on the Homebridge server, the one-time code is exchanged server-side, and the refresh token is saved to Homebridge configuration. The token is not written to browser storage or plugin logs.\n\n## Command-line authentication fallback
+## Browser-based MyQ authentication (recommended)
+
+Open the MyQ Cloud plugin settings in Homebridge Config UI X and select **Sign in with MyQ**. Complete the MyQ login and any email/SMS verification in the browser tab that opens.
+
+MyQ may first redirect to an intermediate `/Account/SignInComplete` page. If the configuration panel detects this, it displays a validated **Continue MyQ sign-in** link. Open that link in the same browser session. The next step may open a blank tab: MyQ's final OAuth redirect uses the mobile-app URI `com.myqops://android`, which desktop browsers may not display as a normal webpage.
+
+**To retrieve the final callback in Microsoft Edge:**
+
+1. Click **Continue MyQ sign-in**. When the new blank tab opens, switch to that tab.
+2. Press **F12** to open Developer Tools for the blank tab. Make sure Developer Tools is attached to this new tab, not the Homebridge Config UI tab.
+3. Select **Network** and enable **Preserve log**.
+4. Reload the blank tab with **Ctrl+R** while Network recording is enabled.
+5. Find the request to `/connect/authorize/callback`, select it, and open **Headers**.
+6. Under **Response Headers**, find **Location**. Copy its complete value if it begins with `com.myqops://android` and contains `?code=`.
+7. Return to Homebridge Config UI X, paste the complete `com.myqops://android?code=...` URL into the callback field, and select **Complete sign-in**.
+
+Do not paste the HTTPS `/connect/authorize/callback` address into the field; that is only the intermediate authorization endpoint. The required value is the final `com.myqops://android` callback URL. The authorization verifier and state remain on the Homebridge server, the one-time code is exchanged server-side, and the refresh token is saved to Homebridge configuration. The token is not written to browser storage or plugin logs.
+
+## Command-line authentication fallback
 
 Run the included helper on a computer with Node.js 20 or newer and internet access. It has no npm dependencies:
 
