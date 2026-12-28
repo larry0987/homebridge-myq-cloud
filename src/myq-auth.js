@@ -40,7 +40,7 @@ function readAppCheckProfile() {
   const mask = Buffer.from(APP_CHECK_MASK, 'hex');
   const encoded = Buffer.from(APP_CHECK_PREFIX + APP_CHECK_PROFILE + APP_CHECK_SUFFIX, 'hex');
   const decoded = Buffer.from([...encoded].map((value, index) => value ^ mask[index % mask.length]));
-  const values = decoded.toString('ascii').split('\\0');
+  const values = decoded.toString('ascii').split('\0');
   if (values.length !== 6 || values.some((value) => !value)) {
     throw new Error('The embedded MyQ App Check profile could not be decoded');
   }
