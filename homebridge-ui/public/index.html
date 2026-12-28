@@ -8,7 +8,20 @@
     <div id="signin-steps" hidden>
       <p>1. Open the MyQ sign-in page using the link below. Sign in and complete any email or SMS verification.</p>
       <p><a id="authorization-link" href="#" target="_blank" rel="noopener noreferrer">Open MyQ sign-in</a></p>
-      <p>2. After MyQ redirects, copy the complete address-bar URL and paste it here.</p>
+      <p>2. MyQ may first show an <code>/Account/SignInComplete</code> page. If the panel provides a continuation link, open it in the same browser session.</p>
+      <p>3. MyQ then redirects to its mobile-app address, <code>com.myqops://android?code=…</code>. Edge may open a blank tab because this address is intended for the MyQ mobile app. If the callback is not shown in the address bar, use the instructions below to retrieve it from the browser's Network tools.</p>
+      <div class="alert alert-secondary">
+        <strong>Microsoft Edge: find the final callback</strong>
+        <ol class="mb-2">
+          <li>Click <strong>Continue MyQ sign-in</strong>. When the new blank tab opens, switch to that tab.</li>
+          <li>Press <kbd>F12</kbd> to open Developer Tools in the blank tab. Developer Tools must be attached to this new tab, not the Homebridge tab.</li>
+          <li>Select <strong>Network</strong>, then enable <strong>Preserve log</strong>.</li>
+          <li>Reload the blank tab with <kbd>Ctrl</kbd>+<kbd>R</kbd> while Network recording is enabled.</li>
+          <li>Find the request to <code>/connect/authorize/callback</code>. Select it and open <strong>Headers</strong>.</li>
+          <li>Under <strong>Response Headers</strong>, find <code>Location</code>. Copy its complete value if it begins with <code>com.myqops://android</code> and includes <code>?code=</code>.</li>
+        </ol>
+        <p class="mb-0">Paste that complete <code>com.myqops://android?code=…</code> URL into the field below. Do not paste the HTTPS <code>/connect/authorize/callback</code> address; it is only an intermediate URL.</p>
+      </div>
       <div class="form-group">
         <label for="callback-url">MyQ callback URL</label>
         <input id="callback-url" class="form-control" type="url" autocomplete="off" spellcheck="false" placeholder="com.myqops://android?code=…" maxlength="8192">
