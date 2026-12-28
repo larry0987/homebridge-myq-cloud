@@ -2,21 +2,51 @@
   "pluginAlias": "MyQCloud",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "MyQ cloud integration for garage doors.",
-  "footerDisplay": "Requires an OAuth refresh token from a MyQ residential account.",
+  "headerDisplay": "MyQ cloud integration for garage doors. Authenticate your MyQ account below.",
+  "footerDisplay": "Sign in securely using the MyQ account authentication panel.",
   "schema": {
     "type": "object",
     "properties": {
-      "name": { "title": "Platform name", "type": "string", "default": "MyQ" },
-      "refreshToken": { "title": "OAuth refresh token", "type": "string", "required": true },
-      "pollIntervalSeconds": { "title": "Polling interval (seconds)", "type": "integer", "minimum": 60, "default": 120 },
-      "showOfflineDoors": { "title": "Show offline doors", "type": "boolean", "default": true }
+      "name": {
+        "title": "Platform name",
+        "type": "string",
+        "default": "MyQ"
+      },
+      "refreshToken": {
+        "title": "OAuth refresh token",
+        "type": "string",
+        "required": true
+      },
+      "pollIntervalSeconds": {
+        "title": "Polling interval (seconds)",
+        "type": "integer",
+        "minimum": 60,
+        "default": 120
+      },
+      "showOfflineDoors": {
+        "title": "Show offline doors",
+        "type": "boolean",
+        "default": true
+      }
     },
-    "required": ["refreshToken"]
+    "required": []
   },
   "layout": [
-    { "type": "fieldset", "title": "Account", "items": ["refreshToken"] },
-    { "type": "fieldset", "title": "Polling", "items": ["pollIntervalSeconds", "showOfflineDoors"] }
-  ]
+    {
+      "type": "fieldset",
+      "title": "Account",
+      "items": [
+        "refreshToken"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Polling",
+      "items": [
+        "pollIntervalSeconds",
+        "showOfflineDoors"
+      ]
+    }
+  ],
+  "customUi": true
 }
-
