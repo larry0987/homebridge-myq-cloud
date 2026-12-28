@@ -57,7 +57,11 @@ test('rejects untrusted or ambiguous MyQ sign-in continuation URLs', () => {
     'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=/connect/authorize/callback%23fragment',
   ];
   for (const url of invalid) {
-    if (url.includes('returnUrl=https://example.org') || url.includes('returnUrl=//example.org') || url.includes('returnUrl=/other') || url.includes('%23fragment')) {\n      assert.throws(() => getAuthorizationContinuationUrl(url), /untrusted/);\n    } else {\n      assert.equal(getAuthorizationContinuationUrl(url), null);\n    }
+    if (url.includes('returnUrl=https://example.org') || url.includes('returnUrl=//example.org') || url.includes('returnUrl=/other') || url.includes('%23fragment')) {
+      assert.throws(() => getAuthorizationContinuationUrl(url), /untrusted/);
+    } else {
+      assert.equal(getAuthorizationContinuationUrl(url), null);
+    }
   }
   assert.throws(
     () => getAuthorizationContinuationUrl('https://partner-identity.myq-cloud.com/Account/SignInComplete'),
