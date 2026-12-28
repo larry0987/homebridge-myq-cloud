@@ -6,7 +6,7 @@ A Homebridge dynamic platform plugin for MyQ residential garage door openers. It
 
 MyQ does not publish a supported residential cloud API. This plugin follows the endpoints, OAuth parameters, and device families used by the community-maintained [bvdcode Home Assistant MyQ integration](https://github.com/bvdcode/home-assistant-myq). MyQ uses OAuth 2.0 authorization code with PKCE for sign-in, then a refresh token for ongoing access. MyQ may change or restrict these undocumented endpoints without notice; authorization may also be rate-limited or revoked.
 
-The plugin accepts an **OAuth refresh token** for ongoing access. You can obtain one directly from MyQ with the included sign-in helper; Home Assistant and its MyQ integration are not required. The helper opens MyQ's browser sign-in, where you enter your MyQ credentials and complete any verification. It never asks for or stores your password. You can still use an existing token from the referenced Home Assistant integration if you prefer.
+The plugin accepts an **OAuth refresh token** for ongoing access. The preferred way to obtain one is the built-in **Sign in with MyQ** panel in Homebridge Config UI X. It opens MyQ's own sign-in page, where you enter your credentials and complete any verification. Your password is never sent to Homebridge or this plugin. MyQ currently redirects to its mobile-app callback URI, so you must copy and paste the final callback URL into the configuration panel. The plugin validates it, exchanges the one-time code on the Homebridge server, and saves the refresh token directly into the plugin configuration. The included command-line helper remains available as a fallback. You can also use an existing token from the referenced Home Assistant integration.
 
 The plugin saves access tokens and any rotated refresh token to `myq-cloud-token.json` in Homebridge's storage directory, using restrictive file permissions. Back up that file securely; a MyQ account can revoke its tokens. If refresh fails, reauthorize with MyQ and replace `refreshToken` in plugin settings.
 
@@ -21,9 +21,9 @@ npm install --prefix /var/lib/homebridge/ /tmp/homebridge-myq-cloud-0.6.0.tgz
 sudo hb-service restart
 ```
 
-Then add or configure **Homebridge MyQ Cloud** in Homebridge Config UI X and enter your MyQ refresh token. If your Homebridge installation uses a different plugin directory, replace `/var/lib/homebridge/` with that installation's plugin path.
+Then add or configure **Homebridge MyQ Cloud** in Homebridge Config UI X and use **Sign in with MyQ** in the plugin settings. The refresh token is saved automatically. If your Homebridge installation uses a different plugin directory, replace `/var/lib/homebridge/` with that installation's plugin path.
 
-## Get a MyQ refresh token without Home Assistant
+## Browser-based MyQ authentication (recommended)\n\nOpen the MyQ Cloud plugin settings in Homebridge Config UI X and select **Sign in with MyQ**. Complete the MyQ login and any MFA in the browser tab that opens. Copy the complete URL from the browser address bar after MyQ redirects, then paste it into the callback field and select **Complete sign-in**. If MyQ displays an intermediate `/Account/SignInComplete` page, the panel validates its continuation URL; open the supplied continuation link in the same browser session, then paste the final `com.myqops://android` callback. The authorization verifier and state remain on the Homebridge server, the one-time code is exchanged server-side, and the refresh token is saved to Homebridge configuration. The token is not written to browser storage or plugin logs.\n\n## Command-line authentication fallback
 
 Run the included helper on a computer with Node.js 20 or newer and internet access. It has no npm dependencies:
 
