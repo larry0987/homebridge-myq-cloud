@@ -1,0 +1,173 @@
+<div class="card">
+  <div class="card-body">
+    <h4 class="card-title">MyQ account authentication</h4>
+    <p class="card-text">Connect your MyQ residential account. Your MyQ password is entered only on MyQ's website; it is never sent to Homebridge.</p>
+    <div id="auth-status" class="alert alert-secondary" role="status">Checking configuration…</div>
+    <button id="start-signin" class="btn btn-primary" type="button">Sign in with MyQ</button>
+    <hr>
+    <div id="signin-steps" hidden>
+      <p>1. Open the MyQ sign-in page using the link below. Sign in and complete any email or SMS verification.</p>
+      <p><a id="authorization-link" href="#" target="_blank" rel="noopener noreferrer">Open MyQ sign-in</a></p>
+      <p>2. After MyQ redirects, copy the complete address-bar URL and paste it here.</p>
+      <div class="form-group">
+        <label for="callback-url">MyQ callback URL</label>
+        <input id="callback-url" class="form-control" type="url" autocomplete="off" spellcheck="false" placeholder="com.myqops://android?code=…" maxlength="8192">
+      </div>
+      <button id="complete-signin" class="btn btn-success" type="button">Complete sign-in</button>
+      <div id="continuation" class="alert alert-info mt-3" hidden>
+        MyQ returned an intermediate sign-in page. Open the validated continuation link below in the same browser session, then paste the final <code>com.myqops://android</code> callback.
+        <p class="mb-0"><a id="continuation-link" href="#" target="_blank" rel="noopener noreferrer">Continue MyQ sign-in</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <h4 class="card-title">Plugin settings</h4>
+    <div class="form-group">
+      <label for="platform-name">Platform name</label>
+      <input id="platform-name" class="form-control" type="text" value="MyQ">
+    </div>
+    <div class="form-group">
+      <label for="poll-interval">Polling interval (seconds)</label>
+      <input id="poll-interval" class="form-control" type="number" min="60" step="1" value="120">
+      <small class="form-text text-muted">Minimum 60 seconds. The default is 120 seconds.</small>
+    </div>
+    <div class="form-check mb-3">
+      <input id="show-offline" class="form-check-input" type="checkbox" checked>
+      <label class="form-check-label" for="show-offline">Show offline doors</label>
+    </div>
+    <button id="save-settings" class="btn btn-primary" type="button">Save settings</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const status = document.getElementById('auth-status');
+  const startButton = document.getElementById('start-signin');
+  const completeButton = document.getElementById('complete-signin');
+  const saveButton = document.getElementById('save-settings');
+  const steps = document.getElementById('signin-steps');
+  const callbackInput = document.getElementById('callback-url');
+  const continuation = document.getElementById('continuation');
+  const authorizationLink = document.getElementById('authorization-link');
+  const continuationLink = document.getElementById('continuation-link');
+
+  let pluginConfig = [];
+  let platformConfig = null;
+  let authenticated = false;
+
+  function setStatus(message, kind = 'secondary') {
+    status.className = 'alert alert-' + kind;
+    status.textContent = message;
+  }
+
+  function currentPlatformConfig() {
+    return {
+      ...(platformConfig || {}),
+      platform: 'MyQCloud',
+      name: document.getElementById('platform-name').value.trim() || 'MyQ',
+      pollIntervalSeconds: Math.max(60, Number.parseInt(document.getElementById('poll-interval').value, 10) || 120),
+      showOfflineDoors: document.getElementById('show-offline').checked,
+    };
+  }
+
+  async function loadConfig() {
+    pluginConfig = await homebridge.getPluginConfig();
+    platformConfig = pluginConfig.find((item) => item.platform === 'MyQCloud') || null;
+    if (platformConfig) {
+      document.getElementById('platform-name').value = platformConfig.name || 'MyQ';
+      document.getElementById('poll-interval').value = platformConfig.pollIntervalSeconds || 120;
+      document.getElementById('show-offline').checked = platformConfig.showOfflineDoors !== false;
+    }
+    authenticated = Boolean(platformConfig && platformConfig.refreshToken);
+    setStatus(authenticated
+      ? 'A MyQ refresh token is configured. You can reauthorize the account at any time.'
+      : 'MyQ is not authenticated yet. Sign in to connect your account.',
+    authenticated ? 'success' : 'warning');
+  }
+
+  startButton.addEventListener('click', async () => {
+    startButton.disabled = true;
+    setStatus('Preparing a secure MyQ sign-in…');
+    try {
+      const result = await homebridge.request('/start');
+      authorizationLink.href = result.url;
+      steps.hidden = false;
+      continuation.hidden = true;
+      callbackInput.value = '';
+      setStatus('Sign-in session ready. Complete MyQ sign-in in the new tab.', 'info');
+      authorizationLink.focus();
+    } catch (error) {
+      setStatus(error.message || 'Unable to start MyQ sign-in.', 'danger');
+    } finally {
+      startButton.disabled = false;
+    }
+  });
+
+  completeButton.addEventListener('click', async () => {
+    const callbackUrl = callbackInput.value.trim();
+    if (!callbackUrl) {
+      setStatus('Paste the full callback URL from your browser first.', 'warning');
+      callbackInput.focus();
+      return;
+    }
+
+    completeButton.disabled = true;
+    setStatus('Verifying the MyQ callback and exchanging the authorization code…');
+    try {
+      const result = await homebridge.request('/complete', { callbackUrl });
+      if (result.continuationUrl) {
+        continuationLink.href = result.continuationUrl;
+        continuation.hidden = false;
+        setStatus('MyQ requires one more redirect. Open the validated continuation link in the same browser session.', 'info');
+        return;
+      }
+      if (!result.refreshToken) throw new Error('MyQ did not return a refresh token. Start a new sign-in.');
+      const updated = currentPlatformConfig();
+      updated.refreshToken = result.refreshToken;
+      const nextConfig = pluginConfig.filter((item) => item.platform !== 'MyQCloud');
+      nextConfig.push(updated);
+      await homebridge.updatePluginConfig(nextConfig);
+      await homebridge.savePluginConfig();
+      pluginConfig = nextConfig;
+      platformConfig = updated;
+      authenticated = true;
+      callbackInput.value = '';
+      steps.hidden = true;
+      setStatus('MyQ authentication succeeded and the refresh token was saved to Homebridge.', 'success');
+      homebridge.toast.success('MyQ account connected and configuration saved.');
+    } catch (error) {
+      setStatus(error.message || 'MyQ authentication failed. Start a new sign-in and try again.', 'danger');
+    } finally {
+      completeButton.disabled = false;
+    }
+  });
+
+  saveButton.addEventListener('click', async () => {
+    if (!authenticated && !(platformConfig && platformConfig.refreshToken)) {
+      setStatus('Authenticate with MyQ before saving the plugin configuration.', 'warning');
+      return;
+    }
+    saveButton.disabled = true;
+    try {
+      const updated = currentPlatformConfig();
+      const nextConfig = pluginConfig.filter((item) => item.platform !== 'MyQCloud');
+      nextConfig.push(updated);
+      await homebridge.updatePluginConfig(nextConfig);
+      await homebridge.savePluginConfig();
+      pluginConfig = nextConfig;
+      platformConfig = updated;
+      setStatus('Plugin settings saved.', 'success');
+      homebridge.toast.success('MyQ settings saved.');
+    } catch (error) {
+      setStatus(error.message || 'Unable to save MyQ settings.', 'danger');
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  loadConfig().catch((error) => setStatus(error.message || 'Unable to load MyQ configuration.', 'danger'));
+})();
+</script>
