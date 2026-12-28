@@ -1,15 +1,37 @@
 {
   "name": "homebridge-myq-cloud",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Homebridge platform for MyQ garage door openers using the MyQ residential cloud API",
   "main": "src/index.js",
-  "bin": { "homebridge-myq-auth": "scripts/myq-auth.js" },
-  "engines": { "node": ">=20" },
-  "keywords": ["homebridge-plugin", "homebridge", "homekit", "myq", "garage-door"],
+  "bin": {
+    "homebridge-myq-auth": "scripts/myq-auth.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "homekit",
+    "myq",
+    "garage-door"
+  ],
   "license": "MIT",
-  "scripts": { "test": "node --test", "myq:login": "node scripts/myq-auth.js" },
-  "peerDependencies": { "homebridge": ">=1.8.0" },
-  "devDependencies": { "homebridge": "^1.8.0" },
-  "files": ["src", "scripts", "config.schema.json", "README.md", "LICENSE"]
+  "scripts": {
+    "test": "node --test",
+    "myq:login": "node scripts/myq-auth.js"
+  },
+  "peerDependencies": {
+    "homebridge": ">=1.8.0"
+  },
+  "devDependencies": {
+    "homebridge": "^1.8.0"
+  },
+  "files": [
+    "src",
+    "scripts",
+    "config.schema.json",
+    "README.md",
+    "LICENSE"
+  ]
 }
-
