@@ -16,8 +16,8 @@ For Homebridge installations that use `/var/lib/homebridge` as their plugin dire
 
 ```sh
 cd /tmp
-curl -L -o homebridge-myq-cloud-0.6.0.tgz https://github.com/larry0987/homebridge-myq-cloud/releases/download/v0.6.0/homebridge-myq-cloud-0.6.0.tgz
-npm install --prefix /var/lib/homebridge/ /tmp/homebridge-myq-cloud-0.6.0.tgz
+curl -L -o homebridge-myq-cloud-0.7.0.tgz https://github.com/larry0987/homebridge-myq-cloud/releases/download/v0.7.0/homebridge-myq-cloud-0.7.0.tgz
+npm install --prefix /var/lib/homebridge/ /tmp/homebridge-myq-cloud-0.7.0.tgz
 sudo hb-service restart
 ```
 
