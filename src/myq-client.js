@@ -166,11 +166,18 @@ class MyQClient {
   }
 
   async refreshAccessToken() {
-    const response = await this.fetch(`${IDENTITY}/connect/token`, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'App-Version': APP_VERSION, BrandId: BRAND_ID, 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
-      body: new URLSearchParams({ client_id: CLIENT_ID, scope: SCOPE, redirect_uri: REDIRECT_URI, grant_type: 'refresh_token', refresh_token: this.refreshToken }),
-    });
+    let response;
+    try {
+      response = await this.fetch(`${IDENTITY}/connect/token`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'App-Version': APP_VERSION, BrandId: BRAND_ID, 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
+        body: new URLSearchParams({ client_id: CLIENT_ID, scope: SCOPE, redirect_uri: REDIRECT_URI, grant_type: 'refresh_token', refresh_token: this.refreshToken }),
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch (error) {
+      const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
+      throw new MyQRequestError(timedOut ? 'MyQ token refresh timed out after 20 seconds' : 'MyQ token refresh could not reach the identity service');
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 429) {
@@ -189,14 +196,21 @@ class MyQClient {
 
   async request(url, options = {}) {
     const token = await this.accessToken();
-    const requestOptions = { ...options, headers: { Accept: 'application/json', 'App-Version': APP_VERSION, Authorization: `Bearer ${token}`, BrandId: BRAND_ID, 'User-Agent': USER_AGENT, ...options.headers } };
+    const requestOptions = {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(20000),
+      headers: { Accept: 'application/json', 'App-Version': APP_VERSION, Authorization: `Bearer ${token}`, BrandId: BRAND_ID, 'User-Agent': USER_AGENT, ...options.headers },
+    };
     const canRetry = (options.method || 'GET').toUpperCase() === 'GET';
     for (let attempt = 0; ; attempt += 1) {
       let response;
       try {
         response = await this.fetch(url, requestOptions);
       } catch (error) {
-        if (!canRetry || attempt >= 2) throw new MyQRequestError(`MyQ network request failed: ${error.message}`);
+        if (!canRetry || attempt >= 2) {
+          const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
+          throw new MyQRequestError(timedOut ? 'MyQ request timed out after 20 seconds' : 'MyQ network request could not reach the service');
+        }
         await this.sleep(Math.min(1000 * (2 ** attempt), 30000));
         continue;
       }

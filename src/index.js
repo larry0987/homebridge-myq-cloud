@@ -64,6 +64,9 @@ class MyQPlatform {
     const recoveredAt = Date.now();
     this.consecutiveFailures = 0;
     this.lastSuccessfulPoll = recoveredAt;
+    if (typeof this.log.debug === 'function') {
+      this.log.debug(`MyQ poll succeeded: ${doors.length} garage door(s) checked in ${recoveredAt - pollStartedAt} ms.`);
+    }
     if (previousFailures > 0) {
       this.log.info(`MyQ connection recovered after ${previousFailures} failed poll(s); discovered ${doors.length} garage door(s). Last failure was at ${new Date(this.lastFailureAt).toLocaleString()}; latest successful poll is ${new Date(recoveredAt).toLocaleString()}.`);
     } else if (!this.loggedInitialHealth) {
@@ -80,7 +83,9 @@ class MyQPlatform {
     const lastSuccess = this.lastSuccessfulPoll
       ? ` Last successful poll: ${new Date(this.lastSuccessfulPoll).toLocaleString()}.`
       : ' No successful poll has completed yet.';
-    this.log.warn(`MyQ polling failed (${error.message}). Retry ${this.consecutiveFailures} in ${Math.ceil(retryDelayMs / 1000)} seconds.${lastSuccess}`);
+    const status = Number.isInteger(error.status) ? `, HTTP ${error.status}` : '';
+    const retryAfter = Number.isFinite(error.retryAfterMs) ? ` MyQ requested a retry delay of ${Math.ceil(error.retryAfterMs / 1000)} seconds.` : '';
+    this.log.warn(`MyQ polling failed${status}: ${error.message}. Retry ${this.consecutiveFailures} in ${Math.ceil(retryDelayMs / 1000)} seconds.${retryAfter}${lastSuccess}`);
     this.scheduleRetry(retryDelayMs);
   }
 

@@ -16,8 +16,8 @@ For Homebridge installations that use `/var/lib/homebridge` as their plugin dire
 
 ```sh
 cd /tmp
-curl -L -o homebridge-myq-cloud-0.5.1.tgz https://github.com/larry0987/homebridge-myq-cloud/releases/download/v0.5.1/homebridge-myq-cloud-0.5.1.tgz
-npm install --prefix /var/lib/homebridge/ /tmp/homebridge-myq-cloud-0.5.1.tgz
+curl -L -o homebridge-myq-cloud-0.6.0.tgz https://github.com/larry0987/homebridge-myq-cloud/releases/download/v0.6.0/homebridge-myq-cloud-0.6.0.tgz
+npm install --prefix /var/lib/homebridge/ /tmp/homebridge-myq-cloud-0.6.0.tgz
 sudo hb-service restart
 ```
 
@@ -33,7 +33,7 @@ cd homebridge-myq-cloud
 npm run myq:login
 ```
 
-Open the MyQ authorization link printed by the helper, sign in on MyQ's website, and finish any email/SMS verification. When MyQ redirects to `com.myqops://android`, copy the complete URL from the browser address bar and paste it into the waiting terminal prompt. If the browser says it cannot open the app link, copy the address anyway. The helper checks the OAuth state and issuer, exchanges the one-time code with PKCE, and prints the refresh token. Paste that token into the Homebridge plugin configuration. The helper does not save the token to disk; keep it private and do not share the callback URL or token.
+Open the MyQ authorization link printed by the helper, sign in on MyQ's website, and finish any email/SMS verification. When MyQ redirects, copy the complete URL from the browser address bar and paste it into the waiting terminal prompt. If MyQ displays an intermediate `/Account/SignInComplete` URL, the helper validates its `returnUrl` and prints the approved MyQ Identity continuation URL. Open that URL in the same browser session, allow the redirect to finish, and paste the final `com.myqops://android` callback. The helper checks the OAuth state and issuer, exchanges the one-time code with PKCE, and prints the refresh token. Paste that token into the Homebridge plugin configuration. The helper does not save the token to disk; keep it private and do not share the callback URL or token.
 
 This uses MyQ's undocumented OAuth flow and the shared, obfuscated Firebase App Check profile used by the reference integration. That profile is not tied to your MyQ account; your refresh token and password are never included in the project files. MyQ can change or block this flow without notice. The helper communicates with MyQ Identity and Firebase App Check; it does not send credentials to Home Assistant or to a Homebridge server.
 
@@ -53,7 +53,7 @@ Homebridge Config UI X configuration uses the plugin's platform form. In JSON co
 
 Do not commit this configuration or expose the refresh token in logs. Minimum regular polling interval is one minute; the default is two minutes. A shorter interval can make routine HomeKit status updates arrive sooner, but increases requests to MyQ's cloud service and may make rate limiting more likely. After an accepted open/close command, the plugin checks cloud status after 1, 2, 3, 4, and then every 5 seconds. It keeps this faster polling for at least 30 seconds and up to 60 seconds while waiting for MyQ to report the requested state, then returns to the configured regular interval. HomeKit only reports movement after MyQ confirms it in cloud status.
 
-The plugin retries temporary network and server errors during read-only status requests, honoring MyQ's `Retry-After` response when available. It does not automatically repeat open/close commands. During a service outage, it keeps the last accessory state and reports failures and the last successful poll time in the Homebridge log; it logs when the MyQ connection recovers.
+The plugin retries temporary network and server errors during read-only status requests, honoring MyQ's `Retry-After` response when available. API and token requests have a 20-second timeout. It does not automatically repeat open/close commands. During a service outage, it keeps the last accessory state and reports HTTP status, retry timing, and the last successful poll time in the Homebridge log; debug logging includes successful poll duration. It logs when the MyQ connection recovers.
 
 ## Behavior and limitations
 
@@ -64,7 +64,7 @@ The plugin retries temporary network and server errors during read-only status r
 - For virtual garage-door devices, the physical parent hub supplies the hardware manufacturer, model, serial number, and firmware when those values are not reported on the virtual door. The virtual door serial remains in use for MyQ commands and accessory identity.
 
 - Device/account discovery follows MyQ's current `accounts`, `Devices`, and `door_openers/{serial}/{open|close}` API families and API versions. These are private, reverse-engineered interfaces.
-- The helper relies on MyQ's browser sign-in for credentials and MFA. Camera feeds, standalone lights, and HomeKit sensors are not included.
+- The helper relies on MyQ's browser sign-in for credentials and MFA. It validates MyQ's intermediate sign-in completion redirect and rejects continuation URLs outside MyQ Identity. Camera feeds, standalone lights, and HomeKit sensors are not included.
 - Opening or closing a garage door can cause injury or property damage. Keep the doorway clear and maintain the opener's safety sensors. This plugin does not bypass MyQ or opener safety controls.
 - Not affiliated with or endorsed by The Chamberlain Group LLC. MyQ, Chamberlain, and LiftMaster are their respective owners' marks.
 

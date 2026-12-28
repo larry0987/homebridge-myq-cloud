@@ -48,6 +48,38 @@ function readAppCheckProfile() {
   return { project, application, apiKey, debugToken, packageName, certificate };
 }
 
+function getAuthorizationContinuationUrl(input) {
+  let page;
+  try {
+    page = new URL(input);
+  } catch {
+    return null;
+  }
+  if (page.origin !== IDENTITY || page.pathname !== '/Account/SignInComplete' || page.hash) return null;
+
+  const targets = page.searchParams.getAll('returnUrl');
+  if (targets.length !== 1 || !targets[0]) {
+    throw new Error('MyQ sign-in completed an intermediate page without one valid returnUrl. Restart sign-in.');
+  }
+
+  let target;
+  try {
+    target = new URL(targets[0], IDENTITY);
+  } catch {
+    throw new Error('MyQ supplied an invalid sign-in continuation URL. Restart sign-in.');
+  }
+  if (
+    target.origin !== IDENTITY
+    || target.pathname !== '/connect/authorize/callback'
+    || target.username
+    || target.password
+    || target.hash
+  ) {
+    throw new Error('MyQ supplied an untrusted sign-in continuation URL. It was not opened.');
+  }
+  return target.href;
+}
+
 function extractAuthorizationCode(callbackUrl, expectedState) {
   let callback;
   try {
@@ -55,7 +87,17 @@ function extractAuthorizationCode(callbackUrl, expectedState) {
   } catch {
     throw new Error('That is not a valid MyQ callback URL');
   }
-  if (callback.protocol !== 'com.myqops:' || callback.hostname !== 'android' || callback.pathname || callback.hash) {
+  if (
+    callback.protocol !== 'com.myqops:'
+    || callback.host !== 'android'
+    || callback.pathname
+    || callback.hash
+    || callback.username
+    || callback.password
+  ) {
+    if (getAuthorizationContinuationUrl(callbackUrl)) {
+      throw new Error('MyQ returned an intermediate sign-in page. Open its validated continuation URL in the same browser session, then paste the final com.myqops://android callback.');
+    }
     throw new Error('The URL is not the MyQ app callback. Copy the full com.myqops://android address from the browser.');
   }
   if (callback.searchParams.has('error')) throw new Error('MyQ sign-in was cancelled or rejected');
@@ -74,17 +116,33 @@ function extractAuthorizationCode(callbackUrl, expectedState) {
   return codes[0];
 }
 
-async function postJson(url, { body, headers = {} }) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
-  });
+function safeErrorCode(payload, status) {
+  const value = typeof payload?.error === 'string' ? payload.error : `HTTP ${status}`;
+  return /^[a-zA-Z0-9_. -]{1,80}$/.test(value) ? value : `HTTP ${status}`;
+}
+
+async function postJson(url, { body, headers = {}, serviceName = 'MyQ authentication' }) {
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      throw new Error(`${serviceName} timed out after 20 seconds. Check connectivity and try again.`);
+    }
+    throw new Error(`Unable to reach ${serviceName}. Check connectivity and try again.`);
+  }
+  const contentType = response.headers.get('content-type') || '';
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const code = typeof payload.error === 'string' ? payload.error : `HTTP ${response.status}`;
-    throw new Error(`MyQ authentication request failed (${code}). No response credentials were displayed.`);
+    if (response.status === 403 && contentType.includes('text/html')) {
+      throw new Error(`${serviceName} was blocked by an access challenge (HTTP 403). Complete MyQ verification in a normal browser and try again.`);
+    }
+    throw new Error(`${serviceName} request failed (${safeErrorCode(payload, response.status)}).`);
   }
   return payload;
 }
@@ -96,8 +154,11 @@ async function mintAppCheckToken() {
   const payload = await postJson(endpoint, {
     body: { debugToken: profile.debugToken },
     headers: { 'X-Android-Package': profile.packageName, 'X-Android-Cert': profile.certificate },
+    serviceName: 'Firebase App Check',
   });
-  if (typeof payload.token !== 'string' || !payload.token) throw new Error('Firebase App Check did not return an authorization token');
+  if (typeof payload.token !== 'string' || !payload.token) {
+    throw new Error('Firebase App Check returned no token. The shared App Check profile may have been revoked or changed.');
+  }
   return payload.token;
 }
 
@@ -112,23 +173,34 @@ async function exchangeAuthorizationCode(callbackUrl, { state, verifier }) {
     redirect_uri: REDIRECT_URI,
     code_verifier: verifier,
   });
-  const response = await fetch(`${IDENTITY}/connect/token`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'App-Version': APP_VERSION,
-      BrandId: BRAND_ID,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': USER_AGENT,
-      'Firebase-AppCheck-Token': appCheckToken,
-    },
-    body: form,
-    signal: AbortSignal.timeout(20000),
-  });
+  let response;
+  try {
+    response = await fetch(`${IDENTITY}/connect/token`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'App-Version': APP_VERSION,
+        BrandId: BRAND_ID,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': USER_AGENT,
+        'Firebase-AppCheck-Token': appCheckToken,
+      },
+      body: form,
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      throw new Error('MyQ token exchange timed out after 20 seconds. Start a fresh sign-in and try again.');
+    }
+    throw new Error('Unable to reach MyQ Identity for token exchange. Check connectivity and try again.');
+  }
+  const contentType = response.headers.get('content-type') || '';
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const code = typeof payload.error === 'string' ? payload.error : `HTTP ${response.status}`;
-    throw new Error(`MyQ token exchange failed (${code}). The sign-in code may have expired; start a fresh sign-in.`);
+    if (response.status === 403 && contentType.includes('text/html')) {
+      throw new Error('MyQ Identity returned an access challenge (HTTP 403). Check your MyQ verification methods and try a fresh sign-in.');
+    }
+    throw new Error(`MyQ token exchange failed (${safeErrorCode(payload, response.status)}). The sign-in code may have expired; start a fresh sign-in.`);
   }
   if (typeof payload.refresh_token !== 'string' || !payload.refresh_token) {
     throw new Error('MyQ returned no refresh token. Start a new sign-in and check whether MyQ changed its authorization flow.');
@@ -136,5 +208,10 @@ async function exchangeAuthorizationCode(callbackUrl, { state, verifier }) {
   return payload.refresh_token;
 }
 
-module.exports = { createAuthorizationRequest, exchangeAuthorizationCode, extractAuthorizationCode, readAppCheckProfile };
-
+module.exports = {
+  createAuthorizationRequest,
+  exchangeAuthorizationCode,
+  extractAuthorizationCode,
+  getAuthorizationContinuationUrl,
+  readAppCheckProfile,
+};
