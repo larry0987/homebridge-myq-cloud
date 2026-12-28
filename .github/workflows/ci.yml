@@ -22,6 +22,7 @@ jobs:
           node --check src/myq-client.js
           node --check src/myq-auth.js
           node --check scripts/myq-auth.js
+          node --check homebridge-ui/server.js
       - name: Run tests
         run: npm test
       - name: Verify package contents

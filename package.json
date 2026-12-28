@@ -1,6 +1,6 @@
 {
   "name": "homebridge-myq-cloud",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Homebridge platform for MyQ garage door openers using the MyQ residential cloud API",
   "main": "src/index.js",
   "bin": {
@@ -30,8 +30,12 @@
   "files": [
     "src",
     "scripts",
+    "homebridge-ui",
     "config.schema.json",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.3.1"
+  }
 }
