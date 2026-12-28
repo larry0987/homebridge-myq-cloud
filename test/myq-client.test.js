@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { MyQClient, MyQRequestError, retryAfterMilliseconds, stateToCurrentDoorState, deviceMetadata, hardwareInfoFromSerial, ENDPOINTS } = require('../src/myq-client');
 const { commandPollIntervalSeconds, shouldStopCommandTracking } = require('../src/index');
-const { createAuthorizationRequest, extractAuthorizationCode, readAppCheckProfile } = require('../src/myq-auth');
+const { createAuthorizationRequest, extractAuthorizationCode, getAuthorizationContinuationUrl, readAppCheckProfile } = require('../src/myq-auth');
 
 test('creates a MyQ PKCE authorization request without putting the verifier in the URL', () => {
   const authorization = createAuthorizationRequest();
@@ -30,6 +30,50 @@ test('validates the MyQ callback state, issuer, and redirect target', () => {
   assert.equal(extractAuthorizationCode(callback.href, authorization.state), 'one-time-code');
   assert.throws(() => extractAuthorizationCode(callback.href, 'wrong-state'), /state did not match/);
   assert.throws(() => extractAuthorizationCode(callback.href.replace('com.myqops:', 'https:'), authorization.state), /not the MyQ app callback/);
+});
+
+test('validates and resumes the MyQ SignInComplete authorization continuation', () => {
+  const relative = new URL('https://partner-identity.myq-cloud.com/Account/SignInComplete');
+  relative.searchParams.set('returnUrl', '/connect/authorize/callback?client_id=myq');
+  assert.equal(
+    getAuthorizationContinuationUrl(relative.href),
+    'https://partner-identity.myq-cloud.com/connect/authorize/callback?client_id=myq'
+  );
+
+  const absolute = new URL('https://partner-identity.myq-cloud.com/Account/SignInComplete');
+  absolute.searchParams.set('returnUrl', 'https://partner-identity.myq-cloud.com/connect/authorize/callback?state=abc');
+  assert.equal(
+    getAuthorizationContinuationUrl(absolute.href),
+    'https://partner-identity.myq-cloud.com/connect/authorize/callback?state=abc'
+  );
+});
+
+test('rejects untrusted or ambiguous MyQ sign-in continuation URLs', () => {
+  const invalid = [
+    'https://example.org/Account/SignInComplete?returnUrl=/connect/authorize/callback',
+    'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=https://example.org/connect/authorize/callback',
+    'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=//example.org/connect/authorize/callback',
+    'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=/other',
+    'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=/connect/authorize/callback%23fragment',
+    'https://partner-identity.myq-cloud.com/Account/SignInComplete?returnUrl=/connect/authorize/callback&returnUrl=/other',
+  ];
+  for (const url of invalid) {
+    assert.equal(getAuthorizationContinuationUrl(url), null);
+  }
+  assert.throws(
+    () => getAuthorizationContinuationUrl('https://partner-identity.myq-cloud.com/Account/SignInComplete'),
+    /one valid returnUrl/
+  );
+});
+
+test('identifies an intermediate MyQ completion URL without accepting it as a callback', () => {
+  const authorization = createAuthorizationRequest();
+  const page = new URL('https://partner-identity.myq-cloud.com/Account/SignInComplete');
+  page.searchParams.set('returnUrl', '/connect/authorize/callback?client_id=myq');
+  assert.throws(
+    () => extractAuthorizationCode(page.href, authorization.state),
+    /intermediate sign-in page/
+  );
 });
 
 test('decodes the reference integration App Check profile into required fields', () => {
