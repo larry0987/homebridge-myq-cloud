@@ -168,7 +168,7 @@ class MyQClient {
   async refreshAccessToken() {
     let response;
     try {
-      response = await this.fetch(\`\${IDENTITY}/connect/token\`, {
+      response = await this.fetch(`${IDENTITY}/connect/token`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'App-Version': APP_VERSION, BrandId: BRAND_ID, 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
         body: new URLSearchParams({ client_id: CLIENT_ID, scope: SCOPE, redirect_uri: REDIRECT_URI, grant_type: 'refresh_token', refresh_token: this.refreshToken }),
@@ -183,8 +183,8 @@ class MyQClient {
       if (response.status === 429) {
         throw new MyQRequestError('MyQ token service rate limited the request', { status: response.status, retryAfterMs: retryAfterMilliseconds(response) });
       }
-      if (response.status >= 500) throw new MyQRequestError(\`MyQ token service returned HTTP \${response.status}\`, { status: response.status, retryAfterMs: retryAfterMilliseconds(response) });
-      throw new MyQRequestError(\`MyQ token refresh returned HTTP \${response.status}; reauthorize the account and replace refreshToken\`, { status: response.status });
+      if (response.status >= 500) throw new MyQRequestError(`MyQ token service returned HTTP ${response.status}`, { status: response.status, retryAfterMs: retryAfterMilliseconds(response) });
+      throw new MyQRequestError(`MyQ token refresh returned HTTP ${response.status}; reauthorize the account and replace refreshToken`, { status: response.status });
     }
     if (!payload.access_token || typeof payload.expires_in !== 'number') throw new Error('MyQ token refresh response was incomplete');
     this.token = payload.access_token;
@@ -199,7 +199,7 @@ class MyQClient {
     const requestOptions = {
       ...options,
       signal: options.signal || AbortSignal.timeout(20000),
-      headers: { Accept: 'application/json', 'App-Version': APP_VERSION, Authorization: \`Bearer \${token}\`, BrandId: BRAND_ID, 'User-Agent': USER_AGENT, ...options.headers },
+      headers: { Accept: 'application/json', 'App-Version': APP_VERSION, Authorization: `Bearer ${token}`, BrandId: BRAND_ID, 'User-Agent': USER_AGENT, ...options.headers },
     };
     const canRetry = (options.method || 'GET').toUpperCase() === 'GET';
     for (let attempt = 0; ; attempt += 1) {
@@ -216,7 +216,7 @@ class MyQClient {
       }
       if (response.status === 401 || response.status === 403) {
         this.token = null;
-        throw new MyQRequestError(\`MyQ returned HTTP \${response.status}; account authorization may have expired or been restricted\`, { status: response.status });
+        throw new MyQRequestError(`MyQ returned HTTP ${response.status}; account authorization may have expired or been restricted`, { status: response.status });
       }
       if ((response.status === 429 || response.status >= 500) && canRetry && attempt < 2) {
         await this.sleep(retryDelay(response, attempt));
@@ -224,7 +224,7 @@ class MyQClient {
       }
       if (!response.ok) {
         const retryAfterMs = retryAfterMilliseconds(response);
-        throw new MyQRequestError(\`MyQ request returned HTTP \${response.status}\${response.status === 429 ? '; rate limit reached' : ''}\`, { status: response.status, retryAfterMs });
+        throw new MyQRequestError(`MyQ request returned HTTP ${response.status}${response.status === 429 ? '; rate limit reached' : ''}`, { status: response.status, retryAfterMs });
       }
       return response;
     }
